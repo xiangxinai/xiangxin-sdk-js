@@ -9,7 +9,7 @@ export const ENV = {
   apiKey: 'XIANGXIN_API_KEY',
   /** API 根地址，默认 `https://api.xiangxinai.cn`。 / API root; defaults to `https://api.xiangxinai.cn`. */
   baseURL: 'XIANGXIN_BASE_URL',
-  /** 默认模型，默认 `xiangxin-latest`。 / Default model; defaults to `xiangxin-latest`. */
+  /** 默认模型，默认 `xiangxin`。 / Default model; defaults to `xiangxin`. */
   defaultModel: 'XIANGXIN_DEFAULT_MODEL',
   /** 日志级别，默认 `warn`。 / Log level; defaults to `warn`. */
   logLevel: 'XIANGXIN_LOG',
@@ -28,7 +28,7 @@ export const LOG_LEVELS: readonly LogLevel[] = Object.freeze(['debug', 'info', '
 export const DEFAULT_BASE_URL = 'https://api.xiangxinai.cn'
 
 /** 默认模型（别名，始终指向当前版本）。 / Default model (alias of the current version). */
-export const DEFAULT_MODEL = 'xiangxin-latest'
+export const DEFAULT_MODEL = 'xiangxin'
 
 /** 每次尝试的默认超时（毫秒）。 / Default timeout per attempt, in milliseconds. */
 export const DEFAULT_TIMEOUT_MS = 120_000 // 长 state（64k token）+ 多问题的请求可达约 60 秒

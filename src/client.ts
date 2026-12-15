@@ -42,8 +42,8 @@ export interface XiangxinClientConfig {
    */
   baseURL?: string
   /**
-   * 请求省略 `model` 时使用的模型，默认读取 `XIANGXIN_DEFAULT_MODEL`，否则为 `xiangxin-latest`。
-   * / Default model; falls back to `XIANGXIN_DEFAULT_MODEL`, then `xiangxin-latest`.
+   * 请求省略 `model` 时使用的模型，默认读取 `XIANGXIN_DEFAULT_MODEL`，否则为 `xiangxin`。
+   * / Default model; falls back to `XIANGXIN_DEFAULT_MODEL`, then `xiangxin`.
    */
   defaultModel?: string
   /** 每次尝试的超时（毫秒），默认 120000。 / Timeout per attempt in ms. Default 120000. */
@@ -90,7 +90,7 @@ export interface Models {
 const SYSTEM_ONE_PATH = '/v1/systemone'
 const MODELS_PATH = '/v1/models'
 const PROTECTED_HEADERS = new Set(['authorization', 'accept'])
-const QUESTION_TYPES = new Set(['noul', 'choice', 'score'])
+const QUESTION_TYPES = new Set(['noul', 'choice', 'score', 'box', 'span'])
 
 function readEnv(name: string): string | undefined {
   const g = globalThis as { process?: { env?: Record<string, string | undefined> }; Deno?: { env?: { get?(n: string): string | undefined } } }
@@ -175,8 +175,14 @@ function validateQuestions(questions: unknown): void {
   for (const [name, q] of Object.entries(questions)) {
     if (!isPlainObject(q) || typeof q.type !== 'string' || !QUESTION_TYPES.has(q.type)) {
       throw new XiangxinError(
-        `问题 ${JSON.stringify(name)} 的 type 必须是 noul / choice / score / question ${JSON.stringify(name)} needs type noul, choice or score`,
+        `问题 ${JSON.stringify(name)} 的 type 必须是 noul / choice / score / box / span / question ${JSON.stringify(name)} needs type noul, choice, score, box or span`,
       )
+    }
+    if ((q.type === 'box' || q.type === 'span') && q.criteria !== undefined) {
+      throw new XiangxinError(q.type + ' does not accept criteria')
+    }
+    if (q.type === 'span' && q.instructions == null) {
+      throw new XiangxinError('span requires instructions')
     }
     if (q.type === 'choice' && (!isPlainObject(q.criteria) || Object.keys(q.criteria).length === 0)) {
       throw new XiangxinError(
@@ -318,7 +324,7 @@ export class XiangxinClient {
    * Ask named questions about `state` and get every answer in one forward pass.
    * Answer types are inferred from the questions.
    *
-   * @param request state、questions 与可选的 model（默认 `xiangxin-latest`，也可传版本化 ID 如 `xiangxin-2.0.0`）；
+   * @param request state、questions 与可选的 model（默认 `xiangxin`，也可传版本化 ID 如 `xiangxin-2.0.0`）；
    *   其余字段原样转发。 / State, questions and optional model; other fields are forwarded.
    * @param options 单次调用的超时、重试、请求头与取消信号。 / Per-call options.
    * @returns 可 `await` 的 {@link APIPromise}；`.withResponse()` 额外返回 HTTP 响应。
@@ -341,8 +347,8 @@ export class XiangxinClient {
     })
     return new APIPromise(raw, (r) => {
       const data = this.#json(r)
-      if (!isPlainObject(data) || !isPlainObject(data.answers) || typeof data.model !== 'string') {
-        throw this.#invalid(r, data, '响应缺少 model 或 answers / response is missing model or answers')
+      if (!isPlainObject(data) || !isPlainObject(data.answers) || (data.model !== undefined && typeof data.model !== 'string')) {
+        throw this.#invalid(r, data, '响应缺少 answers 或 model 格式不正确 / response is missing answers or has an invalid model')
       }
       return data as unknown as SystemOneResult<Q>
     })

@@ -4,11 +4,13 @@
 
 象信不生成文本：你给它一段**状态（state）**和一组**带类型的问题**，它一次前向就返回带校准概率的结构化答案。
 
-| 原语 | 辅助函数 | 答案字段 |
+| 题型 | 辅助函数 | 答案字段 |
 |---|---|---|
 | Noul 是非题 | `noul(instructions, criteria?)` | `.noul`：成立的概率 0–1 |
 | Choice 单选题（≤ 255 个选项） | `choice(instructions, criteria)` | `.choice`、`.probabilities`、`.confidence` |
 | Score 打分题（2–10 档） | `score(instructions, criteria)` | `.score`、`.legend`、`.probabilities`、`.confidence` |
+| Box 图片定位 | `box(instructions)` | `.box`、`.confidence` |
+| Span 文本提取 | `span(instructions)` | `.spans`、`.confidence` |
 
 - 答案类型从问题自动推断：`answers.dept.choice` 的类型就是你写的选项名联合，例如 `'billing' | 'technical'`。
 - 零运行时依赖，基于全局 `fetch`：Node.js ≥ 18、Deno、Bun、Cloudflare Workers 等均可使用，也可以传入自定义 `fetch`。
@@ -26,6 +28,35 @@ pnpm add @xiangxinai/sdk
 # 或
 yarn add @xiangxinai/sdk
 ```
+
+## 图片定位、文本提取与音视频联合判断
+
+以下示例需要 0.4.0 或更高版本。设置 `XIANGXIN_API_KEY` 并准备示例中的本地文件。Node.js 的 `asset` 接受 Buffer 或 Uint8Array 及文件格式。
+
+~~~ts
+import { readFile } from 'node:fs/promises'
+import { XiangxinClient, asset, box, span, noul } from '@xiangxinai/sdk'
+
+const client = new XiangxinClient()
+const result = await client.systemOne({
+  state: { photo: '<pic>', text: '联系人张伟' },
+  assets: { '<pic>': asset(await readFile('parcel.jpg'), 'jpg') },
+  questions: { label: box('快递标签'), names: span('人名') },
+})
+console.log(result.answers.label.box, result.answers.names.spans)
+
+const check = await client.systemOne({
+  state: { clip: '<video>', call: '<audio>', listing: '蓝色手机' },
+  assets: {
+    '<video>': asset(await readFile('clip.mp4'), 'mp4'),
+    '<audio>': asset(await readFile('call.wav'), 'wav'),
+  },
+  questions: { match: noul('画面、客服录音和商品描述中的手机颜色是否一致？') },
+})
+console.log(check.answers.match.noul)
+~~~
+
+`asset` 使用 base64 JSON 上传，编码后的整个请求不能超过 32 MiB。更大的请求可参考 [multipart 上传](https://docs.xiangxinai.cn/video#upload)。音频和视频标记只能放在 `state` 值中，含音视频的请求只支持 Choice、Score 和 Noul。视频自带同期声时直接上传视频即可，无需另传同一音轨。
 
 ## 快速开始
 
@@ -58,7 +89,7 @@ answers.department.choice       // 'billing'，类型为 'billing' | 'technical'
 answers.department.confidence   // 0.81
 answers.frustration.score       // 1.05
 answers.frustration.legend['2'] // '非常愤怒'
-console.log(model, usage.input_tokens) // xiangxin-2.0.0 296
+console.log(model, usage.input_tokens) // xiangxin 296
 ```
 
 CommonJS 同样可用：
@@ -90,9 +121,9 @@ for (const m of models) console.log(m.name, m.release_date, m.description)
 
 | 模型 | 说明 |
 |---|---|
-| `xiangxin-latest` | 最新正式版，SDK 默认值 |
+| `xiangxin` | 最新正式版，SDK 默认值 |
 
-响应里的 `model` 是实际使用的版本化 ID，如 `xiangxin-2.0.0`；需要固定版本时可直接传版本化 ID。可以用 `new XiangxinClient({ defaultModel })` 或单次调用的 `model` 覆盖。
+响应的 `model` 字段可能省略。可以用 `new XiangxinClient({ defaultModel })` 或单次调用的 `model` 覆盖。
 
 ## 读取响应头
 
@@ -159,7 +190,7 @@ const client = new XiangxinClient({ logLevel: 'info', logger: myLogger }) // log
 |---|---|---|
 | `XIANGXIN_API_KEY` | API 密钥（必填） | — |
 | `XIANGXIN_BASE_URL` | API 根地址 | `https://api.xiangxinai.cn` |
-| `XIANGXIN_DEFAULT_MODEL` | 默认模型 | `xiangxin-latest` |
+| `XIANGXIN_DEFAULT_MODEL` | 默认模型 | `xiangxin` |
 | `XIANGXIN_LOG` | 日志级别 | `warn` |
 
 显式传入的参数优先于环境变量。

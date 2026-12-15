@@ -1,3 +1,5 @@
+import type { Asset } from './media.js'
+
 /** 任意 JSON 值。 / A JSON-compatible value. */
 export type JsonValue = string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue }
 
@@ -67,7 +69,19 @@ export interface ScoreQuestion<T extends ScoreCriteria = ScoreCriteria> {
 }
 
 /** 以 `type` 区分的问题。 / A question discriminated by `type`. */
-export type Question = NoulQuestion | ChoiceQuestion | ScoreQuestion
+export type Question = NoulQuestion | ChoiceQuestion | ScoreQuestion | BoxQuestion | SpanQuestion
+
+export interface BoxQuestion {
+  type: 'box'
+  instructions?: EntryType
+  criteria?: never
+}
+
+export interface SpanQuestion {
+  type: 'span'
+  instructions: State
+  criteria?: never
+}
 
 /** 问题名 → 问题；答案用同样的名字返回。 / Questions keyed by the names used for their answers. */
 export interface Questions {
@@ -97,6 +111,8 @@ export interface NoulAnswer {
   readonly type: 'noul'
   /** “成立”的概率（0–1）。 / Probability of yes, from 0 to 1. */
   readonly noul: number
+  readonly probabilities?: Readonly<Record<string, number>>
+  readonly confidence?: number
 }
 
 /** 单选题答案。 / A choice answer. */
@@ -124,7 +140,35 @@ export interface ScoreAnswer<T extends ScoreCriteria = ScoreCriteria> {
 }
 
 /** 任意一种答案。 / Any answer. */
-export type Answer = NoulAnswer | ChoiceAnswer | ScoreAnswer
+export type Answer = NoulAnswer | ChoiceAnswer | ScoreAnswer | BoxAnswer | SpanAnswer
+
+export interface BoundingBox {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly bottom: number
+}
+
+export interface BoxAnswer {
+  readonly type: 'box'
+  readonly box: BoundingBox
+  readonly confidence: number
+}
+
+/** JSON Pointer path and half-open Unicode code point offsets. */
+export interface SpanMatch {
+  readonly path: string
+  readonly start: number
+  readonly end: number
+  readonly text: string
+  readonly confidence: number
+}
+
+export interface SpanAnswer {
+  readonly type: 'span'
+  readonly spans: readonly SpanMatch[]
+  readonly confidence: number
+}
 
 /**
  * 由问题类型推出答案类型，保留 Choice 的选项名与 Score 的档位。
@@ -141,7 +185,11 @@ export type ResultFor<T> = T extends { type: 'noul' }
         ? ScoreAnswer
         : T extends { type: 'choice' }
           ? ChoiceAnswer
-          : Answer
+          : T extends BoxQuestion
+            ? BoxAnswer
+            : T extends SpanQuestion
+              ? SpanAnswer
+              : Answer
 
 /** 本次请求的 token 用量。 / Token usage for a request. */
 export interface Usage {
@@ -153,8 +201,8 @@ export interface Usage {
 
 /** `systemOne` 的结果。 / Result of `systemOne`. */
 export interface SystemOneResult<Q extends Questions = Questions> {
-  /** 实际作答的模型版本，如 `xiangxin-2.0.0`。 / Resolved model, e.g. `xiangxin-2.0.0`. */
-  readonly model: string
+  /** 实际作答的模型版本（如有）。 / Resolved model version, when available. */
+  readonly model?: string
   /** 按问题名索引、带类型的答案。 / Typed answers keyed by question name. */
   readonly answers: { readonly [K in keyof Q]: ResultFor<Q[K]> }
   /** token 用量。 / Token usage. */
@@ -165,6 +213,7 @@ export interface SystemOneResult<Q extends Questions = Questions> {
 export interface SystemOneRequest<Q extends Questions = Questions> {
   /** 要判断的内容。 / The content to evaluate. */
   state: State
+  assets?: Readonly<Record<string, Asset>>
   /** 非空的问题映射。 / Non-empty named questions. */
   questions: Q
   /** 覆盖客户端默认模型。 / Overrides the client's default model. */
@@ -176,6 +225,7 @@ export interface SystemOneRequest<Q extends Questions = Questions> {
 /** `POST /v1/systemone` 的请求体（模型已解析）。 / Request body with the model resolved. */
 export interface SystemOneRequestPayload {
   state: State
+  assets?: Readonly<Record<string, Asset>>
   questions: Questions
   model: string
   [extra: string]: unknown

@@ -1,4 +1,7 @@
 import type {
+  BoxQuestion,
+  SpanQuestion,
+  State,
   ChoiceCriteria,
   ChoiceQuestion,
   EntryType,
@@ -53,4 +56,14 @@ export function choice<const T extends ChoiceCriteria>(instructions: EntryType, 
  */
 export function score<const T extends ScoreCriteria>(instructions: EntryType, criteria: T): ScoreQuestion<T> {
   return { type: 'score', instructions, criteria }
+}
+
+/** Locate an image target. */
+export function box(instructions: EntryType = null): BoxQuestion {
+  return { type: 'box', instructions }
+}
+
+/** Extract matching fragments of state text. */
+export function span(instructions: State): SpanQuestion {
+  return { type: 'span', instructions }
 }

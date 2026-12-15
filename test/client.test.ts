@@ -69,7 +69,7 @@ describe('configuration', () => {
   it('uses documented defaults', () => {
     const c = new XiangxinClient({ apiKey: KEY, fetch: mockFetch().fetch })
     expect(c.baseURL).toBe('https://api.xiangxinai.cn')
-    expect(c.defaultModel).toBe('xiangxin-latest')
+    expect(c.defaultModel).toBe('xiangxin')
     expect(c.timeout).toBe(120_000)
     expect(c.logLevel).toBe('warn')
     expect(c.retry.maxRetries).toBe(2)
@@ -117,7 +117,7 @@ describe('systemOne', () => {
     expect(call.init.signal).toBeInstanceOf(AbortSignal)
     expect(call.body).toEqual({
       state: { 工单: '我被重复扣费了两次' },
-      model: 'xiangxin-latest',
+      model: 'xiangxin',
       trace_id: 't1',
       questions: {
         is_urgent: { type: 'noul', instructions: '是否需要紧急处理？' },

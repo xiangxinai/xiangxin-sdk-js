@@ -10,7 +10,8 @@ export {
   type Models,
 } from './client.js'
 export { APIPromise } from './api-promise.js'
-export { noul, choice, score } from './helpers.js'
+export { asset, type Asset, type MediaFormat } from './media.js'
+export { noul, choice, score, box, span } from './helpers.js'
 export {
   XiangxinError,
   APIError,
@@ -55,6 +56,12 @@ export type {
   NoulCriteria,
   ChoiceCriteria,
   ScoreCriteria,
+  BoxQuestion,
+  SpanQuestion,
+  BoxAnswer,
+  BoundingBox,
+  SpanAnswer,
+  SpanMatch,
   NoulQuestion,
   ChoiceQuestion,
   ScoreQuestion,
